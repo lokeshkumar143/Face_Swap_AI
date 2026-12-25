@@ -51,14 +51,14 @@ flowchart LR
 
 ## Inch-by-Inch Feature Breakdown
 
-### Frontend (`src/`)
+### Frontend (`frontend/src/`)
 | File | Responsibility |
 |---|---|
-| [src/App.tsx](src/App.tsx) | Manages the 96-dot ring loader, Hero HUD (`IDENTITY A / B`), Hero ↔ Studio view switching, and stage synchronization with `NoaScene`. |
-| [src/bustBuilder.ts](src/bustBuilder.ts) | Streams the GLB, samples 330,000 surface candidates (`MeshSurfaceSampler`), voxel-thins to 66,000 dots, fits the wraparound visor to the face height map, and computes `aShade`. |
-| [src/NoaScene.ts](src/NoaScene.ts) | Three.js `WebGLRenderer`, custom vertex/fragment shaders, cursor light raycasting (`z = 2.6`), autonomous orbit, `uStageOffset` spatial gliding, and `prefers-reduced-motion` support. |
-| [src/Studio.tsx](src/Studio.tsx) | 5-page Studio workflow: drag-and-drop upload (`MP4`/`MOV`/`WEBM`), face appearance timeline bars, per-person replacement upload + crop/zoom, 24-dot progress ring + 7-stage stepper, **Interactive Wipe Slider**, and MP4 export. |
-| [src/api.ts](src/api.ts) | Typed API client with XHR upload progress, `/api/health` check, and `localStorage`-persisted backend URL configuration for GitHub Pages. |
+| [frontend/src/App.tsx](frontend/src/App.tsx) | Manages the 96-dot ring loader, Hero HUD (`IDENTITY A / B`), Hero ↔ Studio view switching, and stage synchronization with `NoaScene`. |
+| [frontend/src/bustBuilder.ts](frontend/src/bustBuilder.ts) | Streams the GLB, samples 330,000 surface candidates (`MeshSurfaceSampler`), voxel-thins to 66,000 dots, fits the wraparound visor to the face height map, and computes `aShade`. |
+| [frontend/src/NoaScene.ts](frontend/src/NoaScene.ts) | Three.js `WebGLRenderer`, custom vertex/fragment shaders, cursor light raycasting (`z = 2.6`), autonomous orbit, `uStageOffset` spatial gliding, and `prefers-reduced-motion` support. |
+| [frontend/src/Studio.tsx](frontend/src/Studio.tsx) | 5-page Studio workflow: drag-and-drop upload (`MP4`/`MOV`/`WEBM`), face appearance timeline bars, per-person replacement upload + crop/zoom, 24-dot progress ring + 7-stage stepper, **Interactive Wipe Slider**, and MP4 export. |
+| [frontend/src/api.ts](frontend/src/api.ts) | Typed API client with XHR upload progress, `/api/health` check, and `localStorage`-persisted backend URL configuration for GitHub Pages. |
 
 ### Backend (`backend/app/`)
 | File | Responsibility |
@@ -108,6 +108,7 @@ backend/.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --re
 
 ### 2. Start the Frontend
 ```sh
+cd frontend
 npm install
 npm run dev
 ```
