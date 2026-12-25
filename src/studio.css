@@ -3,8 +3,8 @@
   inset: 0;
   z-index: 4;
   overflow-y: auto;
-  background: rgba(15, 17, 13, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 17, 13, 0.48);
+  backdrop-filter: blur(4px);
   color: var(--color-paper);
   font-family: var(--font-sans);
   padding: 24px clamp(16px, 4vw, 56px) 56px;
@@ -100,7 +100,8 @@
 }
 
 .studio-card {
-  background: rgba(15, 17, 13, 0.82);
+  background: rgba(15, 17, 13, 0.72);
+  backdrop-filter: blur(10px);
   border: 1px solid color-mix(in srgb, var(--color-paper) 14%, transparent);
   border-radius: 10px;
   padding: 20px;

@@ -9,6 +9,8 @@ const BUST_VERTEX_SHADER = /* glsl */ `
   uniform float uShine;
   uniform float uSwap;
   uniform float uSwapBand;
+  uniform float uVisorBoost;
+  uniform float uEnergy;
   uniform vec2 uHead;
   uniform vec3 uLight;
   uniform vec3 uRingCenter;
@@ -67,6 +69,9 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     float swapScan = exp(-swapDist * swapDist * 18.0);
     p += n * (swapScan * 0.018);
 
+    // 1c. Neural processing shimmer
+    p += n * (uEnergy * sin(uTime * 9.0 + aRand * 80.0) * 0.012 * faceMask);
+
     // 2. Breathing
     p += n * (sin(uTime * 1.4 + aRand * 60.0) * 0.006);
     vec3 home = p + pivot;
@@ -122,7 +127,11 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     float glint = aPart > 1.5
       ? 1.0 - smoothstep(0.0, 0.09, abs(position.x - uGlint))
       : 0.0;
-    b += glint * 1.2;
+    if (aPart > 2.5) {
+      b += uVisorBoost * 0.55;
+      glint = max(glint, uVisorBoost * 0.45);
+    }
+    b += glint * 1.2 + uEnergy * faceMask * 0.25;
 
     // 9. Shine (on turned home position)
     float band = turnedHome.y - turnedHome.x * 0.5 - uShine;
@@ -230,6 +239,14 @@ const DUST_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+export type StudioStage =
+  | 'hero'
+  | 'upload'
+  | 'analyze'
+  | 'select'
+  | 'process'
+  | 'preview';
+
 export interface NoaSceneOptions {
   container: HTMLElement;
   data: BustPointCloudData;
@@ -249,6 +266,8 @@ export class NoaScene {
     uShine: { value: number };
     uSwap: { value: number };
     uSwapBand: { value: number };
+    uVisorBoost: { value: number };
+    uEnergy: { value: number };
     uHead: { value: THREE.Vector2 };
     uLight: { value: THREE.Vector3 };
     uRingCenter: { value: THREE.Vector3 };
@@ -298,6 +317,8 @@ export class NoaScene {
   private swapTarget = 0;
   private swapStartTime = -Infinity;
   private readonly swapDuration = 1.6;
+  private stage: StudioStage = 'hero';
+  private stageShineStart = -Infinity;
 
   private container: HTMLElement;
 
@@ -334,6 +355,8 @@ export class NoaScene {
       uShine: { value: 99 },
       uSwap: { value: 0 },
       uSwapBand: { value: 99 },
+      uVisorBoost: { value: 0 },
+      uEnergy: { value: 0 },
       uHead: { value: new THREE.Vector2(0, 0) },
       uLight: { value: this.currentLight },
       uRingCenter: { value: new THREE.Vector3(0, -0.15, 0) },
@@ -440,6 +463,19 @@ export class NoaScene {
     this.rafId = requestAnimationFrame(this.tick);
   }
 
+  public setStage(stage: StudioStage) {
+    if (this.stage === stage) return;
+    this.stage = stage;
+    if (stage === 'preview') {
+      this.swapTarget = 1;
+      if (!this.reducedMotion) {
+        this.stageShineStart = performance.now() / 1000 - this.startTime;
+      }
+    } else if (stage === 'upload') {
+      this.swapTarget = 0;
+    }
+  }
+
   public triggerSwap() {
     this.swapTarget = this.swapTarget === 0 ? 1 : 0;
     if (this.reducedMotion) {
@@ -542,9 +578,14 @@ export class NoaScene {
       this.dustUniforms.uOn.value +=
         (1 - this.dustUniforms.uOn.value) * (1 - Math.exp(-dt * 0.8));
 
-      // Shine: t = 2.34 -> 4.54 (2.2 s)
+      // Shine: initial (2.34 -> 4.54) or stage preview celebration
+      const stageShineElapsed = t - this.stageShineStart;
       if (t >= 2.34 && t <= 4.54) {
         const s = (t - 2.34) / 2.2;
+        const easeOut = 1 - (1 - s) * (1 - s);
+        this.bustUniforms.uShine.value = 2.8 - easeOut * 7.4;
+      } else if (stageShineElapsed >= 0 && stageShineElapsed <= 2.0) {
+        const s = stageShineElapsed / 2.0;
         const easeOut = 1 - (1 - s) * (1 - s);
         this.bustUniforms.uShine.value = 2.8 - easeOut * 7.4;
       } else {
@@ -597,11 +638,32 @@ export class NoaScene {
       this.bustUniforms.uSwap.value +=
         (this.swapTarget - this.bustUniforms.uSwap.value) * swapAlpha;
 
+      const targetVisor =
+        this.stage === 'analyze'
+          ? 0.9
+          : this.stage === 'select'
+            ? 0.65
+            : this.stage === 'process'
+              ? 0.8
+              : this.stage === 'preview'
+                ? 0.45
+                : 0.0;
+      const targetEnergy = this.stage === 'process' ? 1.0 : 0.0;
+      const stageAlpha = 1 - Math.exp(-dt * 3.0);
+      this.bustUniforms.uVisorBoost.value +=
+        (targetVisor - this.bustUniforms.uVisorBoost.value) * stageAlpha;
+      this.bustUniforms.uEnergy.value +=
+        (targetEnergy - this.bustUniforms.uEnergy.value) * stageAlpha;
+
       const swapElapsed = t - this.swapStartTime;
       if (swapElapsed >= 0 && swapElapsed <= this.swapDuration) {
         const s = swapElapsed / this.swapDuration;
         const ease = 1 - (1 - s) * (1 - s);
         this.bustUniforms.uSwapBand.value = 2.2 - ease * 4.4;
+      } else if (this.stage === 'analyze') {
+        this.bustUniforms.uSwapBand.value = 1.45 * Math.sin(t * 2.2);
+      } else if (this.stage === 'process') {
+        this.bustUniforms.uSwapBand.value = 1.45 * Math.sin(t * 3.4);
       } else {
         this.bustUniforms.uSwapBand.value = 99;
       }

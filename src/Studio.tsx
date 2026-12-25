@@ -17,11 +17,13 @@ import {
   uploadReplacementFace,
   uploadVideoWithProgress,
 } from './api';
+import { type StudioStage } from './NoaScene';
 import './studio.css';
 
 interface StudioProps {
   onBackToHero: () => void;
   onSwapPulse?: () => void;
+  onStageChange?: (stage: StudioStage) => void;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -60,7 +62,11 @@ function fmtTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-export default function Studio({ onBackToHero, onSwapPulse }: StudioProps) {
+export default function Studio({
+  onBackToHero,
+  onSwapPulse,
+  onStageChange,
+}: StudioProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const origVideoRef = useRef<HTMLVideoElement>(null);
   const swappedVideoRef = useRef<HTMLVideoElement>(null);
@@ -362,6 +368,34 @@ export default function Studio({ onBackToHero, onSwapPulse }: StudioProps) {
 
   const isProcessingActive =
     processJob?.status === 'queued' || processJob?.status === 'running';
+  const isAnalysisActive =
+    analysisJob?.status === 'queued' ||
+    analysisJob?.status === 'running' ||
+    analysis?.status === 'running';
+
+  const currentStage: StudioStage = !video
+    ? 'upload'
+    : processJob?.status === 'completed'
+      ? 'preview'
+      : isProcessingActive
+        ? 'process'
+        : isAnalysisActive
+          ? 'analyze'
+          : 'select';
+
+  useEffect(() => {
+    onStageChange?.(currentStage);
+  }, [currentStage, onStageChange]);
+
+  const STAGE_BANNER: Record<StudioStage, string> = {
+    hero: 'Idle',
+    upload: 'Avatar · Awaiting source video',
+    analyze: 'Avatar · Scanning facial landmarks',
+    select: 'Avatar · Identities locked',
+    process: 'Avatar · Synthesizing replacement',
+    preview: 'Avatar · Identity transformed',
+  };
+
   const allSelectedHaveReplacement =
     selectedFaceIds.length > 0 &&
     selectedFaceIds.every((id) => Boolean(replacements[id]));
@@ -378,7 +412,9 @@ export default function Studio({ onBackToHero, onSwapPulse }: StudioProps) {
           >
             FaceSwap.
           </button>
-          <span className="studio-subtitle">AI Video Face Replacement Studio</span>
+          <span className="studio-subtitle">
+            {STAGE_BANNER[currentStage]}
+          </span>
         </div>
         <button type="button" className="studio-back" onClick={onBackToHero}>
           ← 3D Hero

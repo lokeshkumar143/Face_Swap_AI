@@ -4,7 +4,7 @@ import {
   buildBustPointCloud,
   fetchGlbWithProgress,
 } from './bustBuilder';
-import { NoaScene } from './NoaScene';
+import { NoaScene, type StudioStage } from './NoaScene';
 import Studio from './Studio';
 
 const RING_COUNT = 96;
@@ -23,6 +23,11 @@ export default function App() {
   const [error, setError] = useState(false);
   const [swapped, setSwapped] = useState(false);
   const [view, setView] = useState<'hero' | 'studio'>('hero');
+  const [studioStage, setStudioStage] = useState<StudioStage>('upload');
+
+  useEffect(() => {
+    sceneRef.current?.setStage(view === 'hero' ? 'hero' : studioStage);
+  }, [view, studioStage]);
 
   const ringDots = useMemo<RingDot[]>(() => {
     const dots: RingDot[] = [];
@@ -238,6 +243,7 @@ export default function App() {
         <Studio
           onBackToHero={() => setView('hero')}
           onSwapPulse={() => sceneRef.current?.triggerSwap()}
+          onStageChange={setStudioStage}
         />
       )}
     </main>
