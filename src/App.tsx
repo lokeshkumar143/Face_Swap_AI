@@ -37,7 +37,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (view !== 'hero') return;
     const stage = stageRef.current;
     if (!stage) return;
 
@@ -156,7 +155,7 @@ export default function App() {
       sceneRef.current = null;
       sceneInstance?.dispose();
     };
-  }, [view]);
+  }, []);
 
   const handleSwap = () => {
     if (phase !== 'ready') return;
@@ -170,17 +169,13 @@ export default function App() {
     : String(percent).padStart(3, '0');
   const labelText = error ? 'Refresh to try again' : '66,000 dots';
 
-  if (view === 'studio') {
-    return <Studio onBackToHero={() => setView('hero')} />;
-  }
-
   return (
-    <main className="page" data-phase={phase}>
+    <main className="page" data-phase={phase} data-view={view}>
       <div
         ref={stageRef}
         className="stage"
         aria-hidden="true"
-        onClick={handleSwap}
+        onClick={view === 'hero' ? handleSwap : undefined}
       />
 
       <div
@@ -215,27 +210,36 @@ export default function App() {
         <span className="label">{labelText}</span>
       </div>
 
-      <a className="logo" href="./">
-        FaceSwap.
-      </a>
-      <h1 className="name">Face Swap AI</h1>
-      <p className="tagline">Real-time neural identity transfer</p>
-      <p className="hint">Move the light · Click to swap</p>
-      <button
-        type="button"
-        className="pill"
-        onClick={handleSwap}
-        aria-pressed={swapped}
-      >
-        {swapped ? 'Restore identity →' : 'Swap identity →'}
-      </button>
-      <button
-        type="button"
-        className="pill pill-studio"
-        onClick={() => setView('studio')}
-      >
-        Open Video Studio →
-      </button>
+      {view === 'hero' ? (
+        <>
+          <a className="logo" href="./">
+            FaceSwap.
+          </a>
+          <h1 className="name">Face Swap AI</h1>
+          <p className="tagline">Real-time neural identity transfer</p>
+          <p className="hint">Move the light · Click to swap</p>
+          <button
+            type="button"
+            className="pill"
+            onClick={handleSwap}
+            aria-pressed={swapped}
+          >
+            {swapped ? 'Restore identity →' : 'Swap identity →'}
+          </button>
+          <button
+            type="button"
+            className="pill pill-studio"
+            onClick={() => setView('studio')}
+          >
+            Open Video Studio →
+          </button>
+        </>
+      ) : (
+        <Studio
+          onBackToHero={() => setView('hero')}
+          onSwapPulse={() => sceneRef.current?.triggerSwap()}
+        />
+      )}
     </main>
   );
 }

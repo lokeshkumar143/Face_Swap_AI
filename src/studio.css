@@ -1,11 +1,21 @@
 .studio {
   position: fixed;
   inset: 0;
+  z-index: 4;
   overflow-y: auto;
-  background: var(--color-night);
+  background: rgba(15, 17, 13, 0.72);
+  backdrop-filter: blur(6px);
   color: var(--color-paper);
   font-family: var(--font-sans);
   padding: 24px clamp(16px, 4vw, 56px) 56px;
+  animation: studio-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes studio-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .studio::after {
@@ -90,10 +100,17 @@
 }
 
 .studio-card {
-  background: color-mix(in srgb, var(--color-paper) 4%, var(--color-night));
+  background: rgba(15, 17, 13, 0.82);
   border: 1px solid color-mix(in srgb, var(--color-paper) 14%, transparent);
   border-radius: 10px;
   padding: 20px;
+  transition: border-color 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio {
+    animation: none;
+  }
 }
 
 .studio-card-head {

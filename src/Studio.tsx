@@ -21,6 +21,7 @@ import './studio.css';
 
 interface StudioProps {
   onBackToHero: () => void;
+  onSwapPulse?: () => void;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -59,7 +60,7 @@ function fmtTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-export default function Studio({ onBackToHero }: StudioProps) {
+export default function Studio({ onBackToHero, onSwapPulse }: StudioProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const origVideoRef = useRef<HTMLVideoElement>(null);
   const swappedVideoRef = useRef<HTMLVideoElement>(null);
@@ -162,6 +163,7 @@ export default function Studio({ onBackToHero }: StudioProps) {
           clearInterval(timer);
           if (jobRes.status === 'completed') {
             setPreviewMode('split');
+            onSwapPulse?.();
           } else if (jobRes.error) {
             setProcessError(jobRes.error);
           }
@@ -298,6 +300,7 @@ export default function Studio({ onBackToHero }: StudioProps) {
         consentConfirmed,
       );
       setProcessJobId(job_id);
+      onSwapPulse?.();
       setProcessJob({
         job_id,
         video_id: video.video_id,
