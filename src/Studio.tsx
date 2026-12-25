@@ -677,58 +677,59 @@ export default function Studio({
                 </div>
               )}
 
+              {analysis?.status === 'completed' && faces.length > 0 && video && (
+                <div className="meta-row" style={{ marginBottom: '14px' }}>
+                  <span className="meta-chip">
+                    {faces.length} {faces.length === 1 ? 'face' : 'faces'}{' '}
+                    detected in {video.filename}
+                  </span>
+                  <span className="meta-chip">
+                    Total tracked frames:{' '}
+                    {faces.reduce((sum, f) => sum + f.frame_count, 0)}
+                  </span>
+                </div>
+              )}
+
               {faces.length > 0 && (
                 <div className="faces-grid">
-                  {faces.map((f) => {
-                    const selected = selectedFaceIds.includes(f.id);
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className="face-card"
-                        data-selected={selected}
-                        onClick={() => toggleFace(f.id)}
-                        aria-pressed={selected}
-                      >
-                        <img
-                          src={apiUrl(f.thumbnail_url)}
-                          alt={f.person_label}
-                          className="face-thumb"
-                        />
-                        <div className="face-name">
-                          <span>{f.person_label}</span>
-                          <span>{selected ? 'Selected' : 'Select'}</span>
-                        </div>
-                        <div className="face-stats">
-                          Frames: {f.frame_count}
-                          <br />
-                          Span: {fmtTime(f.first_appearance)} –{' '}
-                          {fmtTime(f.last_appearance)}
-                          <br />
-                          Conf: {Math.round(f.confidence * 100)}%
-                        </div>
-                        {video && video.duration > 0 && (
+                  {faces.map((f) => (
+                    <div key={f.id} className="face-card">
+                      <img
+                        src={apiUrl(f.thumbnail_url)}
+                        alt={f.person_label}
+                        className="face-thumb"
+                      />
+                      <div className="face-name">
+                        <span>{f.person_label}</span>
+                        <span>{f.frame_count} frames</span>
+                      </div>
+                      <div className="face-stats">
+                        Span: {fmtTime(f.first_appearance)} –{' '}
+                        {fmtTime(f.last_appearance)}
+                        <br />
+                        Conf: {Math.round(f.confidence * 100)}%
+                      </div>
+                      {video && video.duration > 0 && (
+                        <div
+                          className="face-timeline"
+                          title="Appearance timeline in video"
+                        >
                           <div
-                            className="face-timeline"
-                            title="Appearance timeline in video"
-                          >
-                            <div
-                              className="face-timeline-bar"
-                              style={{
-                                left: `${Math.max(0, (f.first_appearance / video.duration) * 100)}%`,
-                                width: `${Math.max(
-                                  6,
-                                  ((f.last_appearance - f.first_appearance) /
-                                    video.duration) *
-                                    100,
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
+                            className="face-timeline-bar"
+                            style={{
+                              left: `${Math.max(0, (f.first_appearance / video.duration) * 100)}%`,
+                              width: `${Math.max(
+                                6,
+                                ((f.last_appearance - f.first_appearance) /
+                                  video.duration) *
+                                  100,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -1045,10 +1046,10 @@ export default function Studio({
                             key={i}
                             cx={Number((28 * Math.cos(a)).toFixed(2))}
                             cy={Number((28 * Math.sin(a)).toFixed(2))}
-                            r={lit ? 2.1 : 1.3}
+                            r={lit ? 2.4 : 1.3}
                             fill={
                               lit
-                                ? 'var(--color-tech)'
+                                ? 'var(--color-paper)'
                                 : 'color-mix(in srgb, var(--color-paper) 20%, transparent)'
                             }
                           />

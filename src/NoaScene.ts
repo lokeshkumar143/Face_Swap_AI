@@ -486,20 +486,20 @@ export class NoaScene {
         this.targetOffset.set(0, 0, 0);
         break;
       case 'upload':
-        this.targetOffset.set(1.65 * sx, 0, -0.35);
+        this.targetOffset.set(1.95 * sx, 0, -0.35);
         this.swapTarget = 0;
         break;
       case 'analyze':
-        this.targetOffset.set(-1.55 * sx, 0.05, 0.35);
+        this.targetOffset.set(-1.95 * sx, 0.05, 0.2);
         break;
       case 'select':
-        this.targetOffset.set(1.65 * sx, 0, 0.0);
+        this.targetOffset.set(1.95 * sx, 0, -0.1);
         break;
       case 'process':
-        this.targetOffset.set(-1.55 * sx, 0.05, 0.35);
+        this.targetOffset.set(-1.95 * sx, 0.05, 0.2);
         break;
       case 'preview':
-        this.targetOffset.set(-1.75 * sx, 0, -0.25);
+        this.targetOffset.set(-2.05 * sx, 0, -0.35);
         this.swapTarget = 1;
         if (!this.reducedMotion) {
           this.stageShineStart = performance.now() / 1000 - this.startTime;
