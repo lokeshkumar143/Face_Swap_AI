@@ -3991,7 +3991,7 @@ void main() {
 
     // 8. Glint (leaf and visor dots only, on home x)
     float glint = aPart > 1.5
-      ? smoothstep(0.09, 0.0, abs(position.x - uGlint))
+      ? 1.0 - smoothstep(0.0, 0.09, abs(position.x - uGlint))
       : 0.0;
     b += glint * 1.2;
 
@@ -4053,7 +4053,7 @@ void main() {
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
     if (r > 1.0) discard;
-    float core = smoothstep(0.14, 0.08, r);
+    float core = 1.0 - smoothstep(0.08, 0.14, r);
     float glow = exp(-4.0 * r) * 0.45 + exp(-12.0 * r) * 0.7;
     float a = (core + glow) * uOn;
     gl_FragColor = vec4(vec3(1.0), a);
