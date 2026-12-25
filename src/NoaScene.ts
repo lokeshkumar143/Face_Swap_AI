@@ -52,7 +52,8 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     mat3 turn = rotY(uHead.x * (0.25 + 0.75 * head)) * rotX(uHead.y * head);
 
     vec3 p = turn * (position - pivot);
-    vec3 n = normalize(turn * aNormal);
+    vec3 rawN = turn * aNormal;
+    vec3 n = length(rawN) > 1e-5 ? normalize(rawN) : vec3(0.0, 0.0, 1.0);
     vec3 turnedHome = p + pivot;
 
     // 1b. Neural face-swap morph & scan band
@@ -72,9 +73,10 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     // 3. Entrance
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
     float t = clamp((uAssemble - aRand * 0.45) / 0.55, 0.0, 1.0);
+    float k = -2.0 * t + 2.0;
     float e = t < 0.5
       ? 4.0 * t * t * t
-      : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
+      : 1.0 - (k * k * k) * 0.5;
 
     float angle = aRand * 6.28318530718;
     float ringR = uRingRadius * (1.0 + (r2 - 0.5) * 0.06);
@@ -91,11 +93,13 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     // 4. Light terms
     vec3 toLight = uLight - worldPos;
     float dist2 = dot(toLight, toLight);
-    float lit = max(dot(n, normalize(toLight)), 0.0) / (1.0 + dist2 * 0.32);
+    float toLightLen = max(sqrt(dist2), 1e-4);
+    float lit = max(dot(n, toLight / toLightLen), 0.0) / (1.0 + dist2 * 0.32);
     float key = max(dot(n, normalize(vec3(-0.5, 0.6, 0.7))), 0.0);
     vec3 viewN = normalize((viewMatrix * vec4(n, 0.0)).xyz);
     float facing = viewN.z;
-    float rim = pow(1.0 - abs(facing), 3.0);
+    float rf = max(0.0, 1.0 - abs(facing));
+    float rim = rf * rf * rf;
 
     // 5. Brightness
     float b = 0.3 + key * 0.22 + lit * 1.5 + rim * 0.14;

@@ -442,7 +442,11 @@ export async function buildBustPointCloud(
 
   for (let i = 0; i < CANDIDATE_COUNT; i++) {
     sampler.sample(tmpPos, tmpNorm);
-    tmpNorm.normalize();
+    if (tmpNorm.lengthSq() > 1e-10) {
+      tmpNorm.normalize();
+    } else {
+      tmpNorm.set(0, 0, 1);
+    }
     candPos[i * 3] = tmpPos.x;
     candPos[i * 3 + 1] = tmpPos.y;
     candPos[i * 3 + 2] = tmpPos.z;

@@ -16,9 +16,11 @@ interface RingDot {
 
 export default function App() {
   const stageRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<NoaScene | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(false);
+  const [swapped, setSwapped] = useState(false);
 
   const ringDots = useMemo<RingDot[]>(() => {
     const dots: RingDot[] = [];
@@ -79,6 +81,7 @@ export default function App() {
             if (!cancelled) setPhase('ready');
           },
         });
+        sceneRef.current = sceneInstance;
       } catch (err) {
         if (
           cancelled ||
@@ -96,9 +99,16 @@ export default function App() {
     return () => {
       cancelled = true;
       controller.abort();
+      sceneRef.current = null;
       sceneInstance?.dispose();
     };
   }, []);
+
+  const handleSwap = () => {
+    if (phase !== 'ready') return;
+    sceneRef.current?.triggerSwap();
+    setSwapped((prev) => !prev);
+  };
 
   const percent = Math.round(progress * 100);
   const counterText = error
@@ -108,7 +118,12 @@ export default function App() {
 
   return (
     <main className="page" data-phase={phase}>
-      <div ref={stageRef} className="stage" aria-hidden="true" />
+      <div
+        ref={stageRef}
+        className="stage"
+        aria-hidden="true"
+        onClick={handleSwap}
+      />
 
       <div
         className="loader"
@@ -143,14 +158,19 @@ export default function App() {
       </div>
 
       <a className="logo" href="./">
-        Noa.
+        FaceSwap.
       </a>
-      <h1 className="name">Noa Ellsworth</h1>
-      <p className="tagline">Grows quiet things with AI</p>
-      <p className="hint">Move the light</p>
-      <a className="pill" href="#how-this-page-was-made">
-        How this page was made →
-      </a>
+      <h1 className="name">Face Swap AI</h1>
+      <p className="tagline">Real-time neural identity transfer</p>
+      <p className="hint">Move the light · Click to swap</p>
+      <button
+        type="button"
+        className="pill"
+        onClick={handleSwap}
+        aria-pressed={swapped}
+      >
+        {swapped ? 'Restore identity →' : 'Swap identity →'}
+      </button>
     </main>
   );
 }

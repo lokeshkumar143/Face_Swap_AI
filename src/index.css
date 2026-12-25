@@ -243,6 +243,8 @@ body {
   bottom: 20px;
   left: 20px;
   z-index: 7;
+  border: 0;
+  cursor: pointer;
   background: var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-mono);
