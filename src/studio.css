@@ -3,11 +3,12 @@
   inset: 0;
   z-index: 4;
   overflow-y: auto;
-  background: rgba(15, 17, 13, 0.48);
-  backdrop-filter: blur(4px);
+  background: transparent;
   color: var(--color-paper);
   font-family: var(--font-sans);
-  padding: 24px clamp(16px, 4vw, 56px) 56px;
+  padding: 20px clamp(16px, 4vw, 56px) 36px;
+  display: flex;
+  flex-direction: column;
   animation: studio-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -35,9 +36,85 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-paper) 12%, transparent);
-  margin-bottom: 28px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.studio-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.studio-nav-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-paper) 16%, transparent);
+  background: rgba(15, 17, 13, 0.65);
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.studio-nav-btn[data-active="true"] {
+  border-color: var(--color-tech);
+  color: var(--color-paper);
+  background: color-mix(in srgb, var(--color-tech) 18%, rgba(15, 17, 13, 0.8));
+}
+
+.studio-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.studio-stage-shell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.studio-stage-shell[data-align="left"] {
+  justify-content: flex-start;
+}
+
+.studio-stage-shell[data-align="right"] {
+  justify-content: flex-end;
+}
+
+.studio-stage-shell[data-align="bottom"] {
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.studio-panel {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: studio-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-panel[data-wide="true"] {
+  width: min(680px, 100%);
+}
+
+.studio-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
 }
 
 .studio-brand {

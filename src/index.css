@@ -92,7 +92,7 @@ body {
 }
 
 .page[data-view="studio"] .stage {
-  opacity: 0.48;
+  opacity: 0.9;
   pointer-events: none;
 }
 

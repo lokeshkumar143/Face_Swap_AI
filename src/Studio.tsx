@@ -105,6 +105,9 @@ export default function Studio({
 
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [apiInput, setApiInput] = useState(() => getApiBase());
+  const [activePage, setActivePage] = useState<
+    'upload' | 'analyze' | 'select' | 'process' | 'preview'
+  >('upload');
 
   useEffect(() => {
     let mounted = true;
@@ -139,6 +142,7 @@ export default function Studio({
             setSelectedFaceIds((prev) =>
               prev.length > 0 ? prev : [anaRes.faces[0].id],
             );
+            setActivePage('select');
           }
         }
       } catch {
@@ -169,6 +173,7 @@ export default function Studio({
           clearInterval(timer);
           if (jobRes.status === 'completed') {
             setPreviewMode('split');
+            setActivePage('preview');
             onSwapPulse?.();
           } else if (jobRes.error) {
             setProcessError(jobRes.error);
@@ -221,6 +226,7 @@ export default function Studio({
 
       const { job_id } = await startAnalysis(uploaded.video_id);
       setAnalysisJobId(job_id);
+      setActivePage('analyze');
     } catch (err) {
       setUploadProgress(null);
       setUploadError(
@@ -306,6 +312,7 @@ export default function Studio({
         consentConfirmed,
       );
       setProcessJobId(job_id);
+      setActivePage('process');
       onSwapPulse?.();
       setProcessJob({
         job_id,
@@ -368,20 +375,7 @@ export default function Studio({
 
   const isProcessingActive =
     processJob?.status === 'queued' || processJob?.status === 'running';
-  const isAnalysisActive =
-    analysisJob?.status === 'queued' ||
-    analysisJob?.status === 'running' ||
-    analysis?.status === 'running';
-
-  const currentStage: StudioStage = !video
-    ? 'upload'
-    : processJob?.status === 'completed'
-      ? 'preview'
-      : isProcessingActive
-        ? 'process'
-        : isAnalysisActive
-          ? 'analyze'
-          : 'select';
+  const currentStage: StudioStage = activePage;
 
   useEffect(() => {
     onStageChange?.(currentStage);
@@ -395,6 +389,13 @@ export default function Studio({
     process: 'Avatar · Synthesizing replacement',
     preview: 'Avatar · Identity transformed',
   };
+
+  const panelAlign =
+    activePage === 'upload' || activePage === 'select'
+      ? 'left'
+      : activePage === 'process'
+        ? 'bottom'
+        : 'right';
 
   const allSelectedHaveReplacement =
     selectedFaceIds.length > 0 &&
@@ -420,6 +421,53 @@ export default function Studio({
           ← 3D Hero
         </button>
       </header>
+
+      <nav className="studio-nav" aria-label="Studio stages">
+        <button
+          type="button"
+          className="studio-nav-btn"
+          data-active={activePage === 'upload'}
+          onClick={() => setActivePage('upload')}
+        >
+          01 Upload
+        </button>
+        <button
+          type="button"
+          className="studio-nav-btn"
+          data-active={activePage === 'analyze'}
+          disabled={!video}
+          onClick={() => setActivePage('analyze')}
+        >
+          02 Detect Faces
+        </button>
+        <button
+          type="button"
+          className="studio-nav-btn"
+          data-active={activePage === 'select'}
+          disabled={faces.length === 0}
+          onClick={() => setActivePage('select')}
+        >
+          03 Assign Faces
+        </button>
+        <button
+          type="button"
+          className="studio-nav-btn"
+          data-active={activePage === 'process'}
+          disabled={!allSelectedHaveReplacement && !processJob}
+          onClick={() => setActivePage('process')}
+        >
+          04 Generate
+        </button>
+        <button
+          type="button"
+          className="studio-nav-btn"
+          data-active={activePage === 'preview'}
+          disabled={!processJob?.preview_url && !video}
+          onClick={() => setActivePage('preview')}
+        >
+          05 Preview & Export
+        </button>
+      </nav>
 
       {backendOnline === false && (
         <div className="backend-bar">
@@ -448,127 +496,136 @@ export default function Studio({
         </div>
       )}
 
-      <div className="studio-grid">
-        <div className="studio-col">
-          {/* Step 1: Video Upload */}
-          <section className="studio-card">
-            <div className="studio-card-head">
-              <div>
-                <div className="studio-step-label">Step 01</div>
-                <h2 className="studio-card-title">Upload Source Video</h2>
+      <div className="studio-stage-shell" data-align={panelAlign}>
+        <div
+          key={activePage}
+          className="studio-panel"
+          data-wide={activePage === 'preview'}
+        >
+          {activePage === 'upload' && (
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <div className="studio-step-label">Page 01</div>
+                  <h2 className="studio-card-title">Upload Source Video</h2>
+                </div>
+                {video && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Change video
+                  </button>
+                )}
               </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleVideoFile(f);
+                }}
+              />
+
+              <div
+                className="dropzone"
+                data-drag={dragActive}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void handleVideoFile(f);
+                }}
+              >
+                <p className="dropzone-title">
+                  {video
+                    ? video.filename
+                    : 'Drop a video here or click to browse'}
+                </p>
+                <p className="dropzone-meta">
+                  MP4, MOV, WEBM · Up to {MAX_VIDEO_MB} MB
+                </p>
+              </div>
+
+              {uploadProgress !== null && (
+                <div>
+                  <div className="meta-row">
+                    <span>Uploading {Math.round(uploadProgress * 100)}%</span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${Math.round(uploadProgress * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {video && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Change video
-                </button>
-              )}
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleVideoFile(f);
-              }}
-            />
-
-            <div
-              className="dropzone"
-              data-drag={dragActive}
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragActive(false);
-                const f = e.dataTransfer.files?.[0];
-                if (f) void handleVideoFile(f);
-              }}
-            >
-              <p className="dropzone-title">
-                {video
-                  ? video.filename
-                  : 'Drop a video here or click to browse'}
-              </p>
-              <p className="dropzone-meta">
-                MP4, MOV, WEBM · Up to {MAX_VIDEO_MB} MB
-              </p>
-            </div>
-
-            {uploadProgress !== null && (
-              <div>
-                <div className="meta-row">
-                  <span>Uploading {Math.round(uploadProgress * 100)}%</span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${Math.round(uploadProgress * 100)}%` }}
+                <div className="video-meta-wrap">
+                  <img
+                    src={apiUrl(video.thumbnail_url)}
+                    alt="Video thumbnail"
+                    className="video-thumb"
                   />
+                  <div className="meta-row" style={{ marginTop: 0 }}>
+                    <span className="meta-chip">
+                      {video.width}×{video.height}
+                    </span>
+                    <span className="meta-chip">{video.fps} fps</span>
+                    <span className="meta-chip">{fmtTime(video.duration)}</span>
+                    <span className="meta-chip">
+                      {video.has_audio ? 'Audio track' : 'No audio'}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {video && (
-              <div className="video-meta-wrap">
-                <img
-                  src={apiUrl(video.thumbnail_url)}
-                  alt="Video thumbnail"
-                  className="video-thumb"
-                />
-                <div className="meta-row" style={{ marginTop: 0 }}>
-                  <span className="meta-chip">
-                    {video.width}×{video.height}
-                  </span>
-                  <span className="meta-chip">{video.fps} fps</span>
-                  <span className="meta-chip">{fmtTime(video.duration)}</span>
-                  <span className="meta-chip">
-                    {video.has_audio ? 'Audio track' : 'No audio'}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {uploadError && <div className="alert-error">{uploadError}</div>}
-          </section>
-
-          {/* Step 2 & 3: AI Video Analysis & Face Selection */}
-          <section className="studio-card">
-            <div className="studio-card-head">
-              <div>
-                <div className="studio-step-label">Step 02 — 03</div>
-                <h2 className="studio-card-title">
-                  Detected Identities ({faces.length})
-                </h2>
-              </div>
-              {analysisJob && (
-                <span className="stage-pill">
-                  {STAGE_LABELS[analysisJob.stage] || analysisJob.stage} ·{' '}
-                  {Math.round(analysisJob.progress * 100)}%
-                </span>
               )}
-            </div>
 
-            {!video && (
-              <p className="dropzone-meta">
-                Upload a video to automatically detect and track faces across
-                frames.
-              </p>
-            )}
+              {uploadError && <div className="alert-error">{uploadError}</div>}
 
-            {video &&
-              analysis?.status === 'running' &&
-              analysisJob && (
+              {video && (
+                <div className="studio-footer-actions">
+                  <span />
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setActivePage('analyze')}
+                  >
+                    Next: Detect Faces →
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {activePage === 'analyze' && (
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <div className="studio-step-label">Page 02</div>
+                  <h2 className="studio-card-title">
+                    Detected Identities ({faces.length})
+                  </h2>
+                </div>
+                {analysisJob && (
+                  <span className="stage-pill">
+                    {STAGE_LABELS[analysisJob.stage] || analysisJob.stage} ·{' '}
+                    {Math.round(analysisJob.progress * 100)}%
+                  </span>
+                )}
+              </div>
+
+              {video && analysis?.status === 'running' && analysisJob && (
                 <div className="progress-track">
                   <div
                     className="progress-fill"
@@ -579,89 +636,83 @@ export default function Studio({
                 </div>
               )}
 
-            {analysis?.status === 'failed' && (
-              <div className="alert-error">
-                {analysis.error || 'Video analysis failed.'}
-              </div>
-            )}
+              {analysis?.status === 'failed' && (
+                <div className="alert-error">
+                  {analysis.error || 'Video analysis failed.'}
+                </div>
+              )}
 
-            {analysis?.status === 'completed' && faces.length === 0 && (
-              <div className="alert-warn">
-                No detectable faces were found in this video.
-              </div>
-            )}
+              {analysis?.status === 'completed' && faces.length === 0 && (
+                <div className="alert-warn">
+                  No detectable faces were found in this video.
+                </div>
+              )}
 
-            {faces.length > 0 && (
-              <div className="faces-grid">
-                {faces.map((f) => {
-                  const selected = selectedFaceIds.includes(f.id);
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className="face-card"
-                      data-selected={selected}
-                      onClick={() => toggleFace(f.id)}
-                      aria-pressed={selected}
-                    >
-                      <img
-                        src={apiUrl(f.thumbnail_url)}
-                        alt={f.person_label}
-                        className="face-thumb"
-                      />
-                      <div className="face-name">
-                        <span>{f.person_label}</span>
-                        <span>{selected ? 'Selected' : 'Select'}</span>
-                      </div>
-                      <div className="face-stats">
-                        Frames: {f.frame_count}
-                        <br />
-                        Span: {fmtTime(f.first_appearance)} –{' '}
-                        {fmtTime(f.last_appearance)}
-                        <br />
-                        Conf: {Math.round(f.confidence * 100)}%
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              {faces.length > 0 && (
+                <div className="faces-grid">
+                  {faces.map((f) => {
+                    const selected = selectedFaceIds.includes(f.id);
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className="face-card"
+                        data-selected={selected}
+                        onClick={() => toggleFace(f.id)}
+                        aria-pressed={selected}
+                      >
+                        <img
+                          src={apiUrl(f.thumbnail_url)}
+                          alt={f.person_label}
+                          className="face-thumb"
+                        />
+                        <div className="face-name">
+                          <span>{f.person_label}</span>
+                          <span>{selected ? 'Selected' : 'Select'}</span>
+                        </div>
+                        <div className="face-stats">
+                          Frames: {f.frame_count}
+                          <br />
+                          Span: {fmtTime(f.first_appearance)} –{' '}
+                          {fmtTime(f.last_appearance)}
+                          <br />
+                          Conf: {Math.round(f.confidence * 100)}%
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            {selectedFaceIds.length > 0 && (
-              <div className="meta-row">
-                {selectedFaceIds.map((fid) => {
-                  const f = faces.find((x) => x.id === fid);
-                  if (!f) return null;
-                  return (
-                    <button
-                      key={fid}
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => handleSeek(f.first_appearance)}
-                    >
-                      Jump to {f.person_label} ({fmtTime(f.first_appearance)})
-                    </button>
-                  );
-                })}
+              <div className="studio-footer-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setActivePage('upload')}
+                >
+                  ← Upload
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={selectedFaceIds.length === 0}
+                  onClick={() => setActivePage('select')}
+                >
+                  Next: Assign Replacement →
+                </button>
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          {/* Step 4: Replacement Face Upload */}
-          <section className="studio-card">
-            <div className="studio-card-head">
-              <div>
-                <div className="studio-step-label">Step 04</div>
-                <h2 className="studio-card-title">Assign Replacement Faces</h2>
+          {activePage === 'select' && (
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <div className="studio-step-label">Page 03</div>
+                  <h2 className="studio-card-title">Assign Replacement Faces</h2>
+                </div>
               </div>
-            </div>
 
-            {selectedFaceIds.length === 0 ? (
-              <p className="dropzone-meta">
-                Select one or more detected people above to assign replacement
-                photographs.
-              </p>
-            ) : (
               <div className="studio-col">
                 {selectedFaceIds.map((fid) => {
                   const face = faces.find((x) => x.id === fid);
@@ -819,250 +870,295 @@ export default function Studio({
                   );
                 })}
               </div>
-            )}
-          </section>
-        </div>
 
-        <div className="studio-col">
-          {/* Step 5 & 6: AI Processing */}
-          <section className="studio-card">
-            <div className="studio-card-head">
-              <div>
-                <div className="studio-step-label">Step 05 — 06</div>
-                <h2 className="studio-card-title">AI Face Replacement</h2>
-              </div>
-              {processJob && (
-                <span className="stage-pill">
-                  {STAGE_LABELS[processJob.stage] || processJob.stage} ·{' '}
-                  {Math.round(processJob.progress * 100)}%
-                </span>
-              )}
-            </div>
-
-            <label className="consent-row">
-              <input
-                type="checkbox"
-                checked={consentConfirmed}
-                onChange={(e) => setConsentConfirmed(e.target.checked)}
-              />
-              <span>
-                I confirm I have consent from all identifiable individuals and
-                understand the generated video will be labeled as AI-modified.
-              </span>
-            </label>
-
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={
-                  !video ||
-                  !allSelectedHaveReplacement ||
-                  !consentConfirmed ||
-                  isProcessingActive
-                }
-                onClick={() => void handleStartProcess()}
-              >
-                {isProcessingActive
-                  ? 'Processing…'
-                  : processJob?.status === 'failed' ||
-                      processJob?.status === 'cancelled'
-                    ? 'Retry AI Video →'
-                    : 'Generate AI Video →'}
-              </button>
-
-              {isProcessingActive && (
+              <div className="studio-footer-actions">
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => void handleCancelProcess()}
+                  onClick={() => setActivePage('analyze')}
                 >
-                  Cancel
+                  ← Detect Faces
                 </button>
-              )}
-            </div>
-
-            {processJob && (
-              <>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.round(processJob.progress * 100)}%`,
-                    }}
-                  />
-                </div>
-                <div className="stage-list">
-                  {PROCESS_STAGES.map((st, i) => {
-                    const activeIdx = PROCESS_STAGES.indexOf(
-                      processJob.stage as (typeof PROCESS_STAGES)[number],
-                    );
-                    const state =
-                      processJob.status === 'completed' ||
-                      (activeIdx >= 0 && i < activeIdx)
-                        ? 'done'
-                        : i === activeIdx
-                          ? 'active'
-                          : 'pending';
-                    return (
-                      <div key={st} className="stage-item" data-state={state}>
-                        {STAGE_LABELS[st]}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-
-            {processError && <div className="alert-error">{processError}</div>}
-          </section>
-
-          {/* Step 7 & 8: Preview & Export */}
-          <section className="studio-card" ref={playerContainerRef}>
-            <div className="studio-card-head">
-              <div>
-                <div className="studio-step-label">Step 07 — 08</div>
-                <h2 className="studio-card-title">Preview & Export MP4</h2>
-              </div>
-              {processJob?.download_url && (
-                <a
+                <button
+                  type="button"
                   className="btn-primary"
-                  href={apiUrl(processJob.download_url)}
-                  download
+                  disabled={!allSelectedHaveReplacement}
+                  onClick={() => setActivePage('process')}
                 >
-                  Download MP4 →
-                </a>
-              )}
-            </div>
+                  Next: Generate AI Video →
+                </button>
+              </div>
+            </section>
+          )}
 
-            {!video ? (
-              <p className="dropzone-meta">
-                Uploaded and AI-swapped videos will appear here for playback and
-                before-and-after comparison.
-              </p>
-            ) : (
-              <>
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '8px',
-                    marginBottom: '12px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    data-active={previewMode === 'original'}
-                    onClick={() => setPreviewMode('original')}
-                  >
-                    Original
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    data-active={previewMode === 'processed'}
-                    disabled={!processJob?.preview_url}
-                    onClick={() => setPreviewMode('processed')}
-                  >
-                    AI-Modified
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    data-active={previewMode === 'split'}
-                    disabled={!processJob?.preview_url}
-                    onClick={() => setPreviewMode('split')}
-                  >
-                    Before / After
-                  </button>
+          {activePage === 'process' && (
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <div className="studio-step-label">Page 04</div>
+                  <h2 className="studio-card-title">AI Face Replacement</h2>
                 </div>
+                {processJob && (
+                  <span className="stage-pill">
+                    {STAGE_LABELS[processJob.stage] || processJob.stage} ·{' '}
+                    {Math.round(processJob.progress * 100)}%
+                  </span>
+                )}
+              </div>
 
-                <div className="video-stage" data-mode={previewMode}>
-                  {(previewMode === 'original' || previewMode === 'split') && (
+              <label className="consent-row">
+                <input
+                  type="checkbox"
+                  checked={consentConfirmed}
+                  onChange={(e) => setConsentConfirmed(e.target.checked)}
+                />
+                <span>
+                  I confirm I have consent from all identifiable individuals and
+                  understand the generated video will be labeled as AI-modified.
+                </span>
+              </label>
+
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={
+                    !video ||
+                    !allSelectedHaveReplacement ||
+                    !consentConfirmed ||
+                    isProcessingActive
+                  }
+                  onClick={() => void handleStartProcess()}
+                >
+                  {isProcessingActive
+                    ? 'Processing…'
+                    : processJob?.status === 'failed' ||
+                        processJob?.status === 'cancelled'
+                      ? 'Retry AI Video →'
+                      : 'Generate AI Video →'}
+                </button>
+
+                {isProcessingActive && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => void handleCancelProcess()}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+
+              {processJob && (
+                <>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${Math.round(processJob.progress * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="stage-list">
+                    {PROCESS_STAGES.map((st, i) => {
+                      const activeIdx = PROCESS_STAGES.indexOf(
+                        processJob.stage as (typeof PROCESS_STAGES)[number],
+                      );
+                      const state =
+                        processJob.status === 'completed' ||
+                        (activeIdx >= 0 && i < activeIdx)
+                          ? 'done'
+                          : i === activeIdx
+                            ? 'active'
+                            : 'pending';
+                      return (
+                        <div key={st} className="stage-item" data-state={state}>
+                          {STAGE_LABELS[st]}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {processError && <div className="alert-error">{processError}</div>}
+
+              <div className="studio-footer-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setActivePage('select')}
+                >
+                  ← Assign Faces
+                </button>
+                {processJob?.preview_url && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setActivePage('preview')}
+                  >
+                    Next: Preview & Download →
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activePage === 'preview' && video && (
+            <section className="studio-card" ref={playerContainerRef}>
+              <div className="studio-card-head">
+                <div>
+                  <div className="studio-step-label">Page 05</div>
+                  <h2 className="studio-card-title">Preview & Export MP4</h2>
+                </div>
+                {processJob?.download_url && (
+                  <a
+                    className="btn-primary"
+                    href={apiUrl(processJob.download_url)}
+                    download
+                  >
+                    Download MP4 →
+                  </a>
+                )}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '8px',
+                  marginBottom: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  data-active={previewMode === 'original'}
+                  onClick={() => setPreviewMode('original')}
+                >
+                  Original
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  data-active={previewMode === 'processed'}
+                  disabled={!processJob?.preview_url}
+                  onClick={() => setPreviewMode('processed')}
+                >
+                  AI-Modified
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  data-active={previewMode === 'split'}
+                  disabled={!processJob?.preview_url}
+                  onClick={() => setPreviewMode('split')}
+                >
+                  Before / After
+                </button>
+              </div>
+
+              <div className="video-stage" data-mode={previewMode}>
+                {(previewMode === 'original' || previewMode === 'split') && (
+                  <div className="video-box">
+                    <span className="video-badge">Original</span>
+                    <video
+                      ref={origVideoRef}
+                      src={apiUrl(video.preview_url)}
+                      playsInline
+                      onLoadedMetadata={(e) =>
+                        setDuration(e.currentTarget.duration || video.duration)
+                      }
+                      onTimeUpdate={(e) =>
+                        setCurrentTime(e.currentTarget.currentTime)
+                      }
+                      onEnded={() => setIsPlaying(false)}
+                    />
+                  </div>
+                )}
+
+                {(previewMode === 'processed' || previewMode === 'split') &&
+                  processJob?.preview_url && (
                     <div className="video-box">
-                      <span className="video-badge">Original</span>
+                      <span className="video-badge" data-ai="true">
+                        AI-Modified
+                      </span>
                       <video
-                        ref={origVideoRef}
-                        src={apiUrl(video.preview_url)}
+                        ref={swappedVideoRef}
+                        src={apiUrl(processJob.preview_url)}
                         playsInline
-                        onLoadedMetadata={(e) =>
-                          setDuration(e.currentTarget.duration || video.duration)
-                        }
-                        onTimeUpdate={(e) =>
-                          setCurrentTime(e.currentTarget.currentTime)
-                        }
+                        muted={previewMode === 'split'}
+                        onTimeUpdate={(e) => {
+                          if (previewMode === 'processed') {
+                            setCurrentTime(e.currentTarget.currentTime);
+                          }
+                        }}
                         onEnded={() => setIsPlaying(false)}
                       />
                     </div>
                   )}
+              </div>
 
-                  {(previewMode === 'processed' || previewMode === 'split') &&
-                    processJob?.preview_url && (
-                      <div className="video-box">
-                        <span className="video-badge" data-ai="true">
-                          AI-Modified
-                        </span>
-                        <video
-                          ref={swappedVideoRef}
-                          src={apiUrl(processJob.preview_url)}
-                          playsInline
-                          muted={previewMode === 'split'}
-                          onTimeUpdate={(e) => {
-                            if (previewMode === 'processed') {
-                              setCurrentTime(e.currentTarget.currentTime);
-                            }
-                          }}
-                          onEnded={() => setIsPlaying(false)}
-                        />
-                      </div>
-                    )}
-                </div>
-
-                <div className="player-controls">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={togglePlay}
-                  >
-                    {isPlaying ? 'Pause' : 'Play'}
-                  </button>
-                  <span>
-                    {fmtTime(currentTime)} / {fmtTime(duration)}
-                  </span>
+              <div className="player-controls">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={togglePlay}
+                >
+                  {isPlaying ? 'Pause' : 'Play'}
+                </button>
+                <span>
+                  {fmtTime(currentTime)} / {fmtTime(duration)}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0.1, duration)}
+                  step={0.05}
+                  value={currentTime}
+                  onChange={(e) => handleSeek(Number(e.target.value))}
+                  aria-label="Seek timeline"
+                />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  Vol
                   <input
                     type="range"
                     min={0}
-                    max={Math.max(0.1, duration)}
+                    max={1}
                     step={0.05}
-                    value={currentTime}
-                    onChange={(e) => handleSeek(Number(e.target.value))}
-                    aria-label="Seek timeline"
+                    value={volume}
+                    onChange={(e) => handleVolume(Number(e.target.value))}
+                    style={{ width: 64, minWidth: 64 }}
+                    aria-label="Volume"
                   />
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    Vol
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={volume}
-                      onChange={(e) => handleVolume(Number(e.target.value))}
-                      style={{ width: 64, minWidth: 64 }}
-                      aria-label="Volume"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={handleFullscreen}
-                  >
-                    Fullscreen
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
+                </label>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleFullscreen}
+                >
+                  Fullscreen
+                </button>
+              </div>
+
+              <div className="studio-footer-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setActivePage('process')}
+                >
+                  ← Generate
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setActivePage('upload')}
+                >
+                  New Video
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ const BUST_VERTEX_SHADER = /* glsl */ `
   uniform float uSwapBand;
   uniform float uVisorBoost;
   uniform float uEnergy;
+  uniform vec3 uStageOffset;
   uniform vec2 uHead;
   uniform vec3 uLight;
   uniform vec3 uRingCenter;
@@ -94,7 +95,7 @@ const BUST_VERTEX_SHADER = /* glsl */ `
       0.9 + r2 * 1.4
     ) * sin(e * 3.14159265) * 0.45;
 
-    vec3 worldPos = mix(startPos, home, e) + arc;
+    vec3 worldPos = mix(startPos, home, e) + arc + uStageOffset;
 
     // 4. Light terms
     vec3 toLight = uLight - worldPos;
@@ -268,6 +269,7 @@ export class NoaScene {
     uSwapBand: { value: number };
     uVisorBoost: { value: number };
     uEnergy: { value: number };
+    uStageOffset: { value: THREE.Vector3 };
     uHead: { value: THREE.Vector2 };
     uLight: { value: THREE.Vector3 };
     uRingCenter: { value: THREE.Vector3 };
@@ -319,6 +321,8 @@ export class NoaScene {
   private readonly swapDuration = 1.6;
   private stage: StudioStage = 'hero';
   private stageShineStart = -Infinity;
+  private currentOffset = new THREE.Vector3(0, 0, 0);
+  private targetOffset = new THREE.Vector3(0, 0, 0);
 
   private container: HTMLElement;
 
@@ -357,6 +361,7 @@ export class NoaScene {
       uSwapBand: { value: 99 },
       uVisorBoost: { value: 0 },
       uEnergy: { value: 0 },
+      uStageOffset: { value: this.currentOffset },
       uHead: { value: new THREE.Vector2(0, 0) },
       uLight: { value: this.currentLight },
       uRingCenter: { value: new THREE.Vector3(0, -0.15, 0) },
@@ -466,13 +471,37 @@ export class NoaScene {
   public setStage(stage: StudioStage) {
     if (this.stage === stage) return;
     this.stage = stage;
-    if (stage === 'preview') {
-      this.swapTarget = 1;
-      if (!this.reducedMotion) {
-        this.stageShineStart = performance.now() / 1000 - this.startTime;
-      }
-    } else if (stage === 'upload') {
-      this.swapTarget = 0;
+    const isNarrow = this.camera.aspect < 1.0;
+    const sx = isNarrow ? 0.25 : 1.0;
+
+    switch (stage) {
+      case 'hero':
+        this.targetOffset.set(0, 0, 0);
+        break;
+      case 'upload':
+        this.targetOffset.set(1.65 * sx, 0, -0.35);
+        this.swapTarget = 0;
+        break;
+      case 'analyze':
+        this.targetOffset.set(-1.55 * sx, 0.05, 0.35);
+        break;
+      case 'select':
+        this.targetOffset.set(1.65 * sx, 0, 0.0);
+        break;
+      case 'process':
+        this.targetOffset.set(0, 0.25, 0.55);
+        break;
+      case 'preview':
+        this.targetOffset.set(-1.75 * sx, 0, -0.25);
+        this.swapTarget = 1;
+        if (!this.reducedMotion) {
+          this.stageShineStart = performance.now() / 1000 - this.startTime;
+        }
+        break;
+    }
+
+    if (this.reducedMotion) {
+      this.currentOffset.copy(this.targetOffset);
     }
   }
 
@@ -650,6 +679,7 @@ export class NoaScene {
                 : 0.0;
       const targetEnergy = this.stage === 'process' ? 1.0 : 0.0;
       const stageAlpha = 1 - Math.exp(-dt * 3.0);
+      this.currentOffset.lerp(this.targetOffset, 1 - Math.exp(-dt * 2.6));
       this.bustUniforms.uVisorBoost.value +=
         (targetVisor - this.bustUniforms.uVisorBoost.value) * stageAlpha;
       this.bustUniforms.uEnergy.value +=
