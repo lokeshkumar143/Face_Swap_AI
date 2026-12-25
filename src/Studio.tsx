@@ -7,8 +7,11 @@ import {
   type VideoUploadResponse,
   apiUrl,
   cancelJob,
+  checkHealth,
   fetchAnalysis,
   fetchJobStatus,
+  getApiBase,
+  setApiBase,
   startAnalysis,
   startProcessing,
   uploadReplacementFace,
@@ -35,6 +38,16 @@ const STAGE_LABELS: Record<string, string> = {
   cancelled: 'Cancelled',
   failed: 'Failed',
 };
+
+const PROCESS_STAGES = [
+  'video_preparation',
+  'frame_extraction',
+  'face_alignment',
+  'ai_face_replacement',
+  'frame_reconstruction',
+  'audio_synchronization',
+  'final_video_generation',
+] as const;
 
 const MAX_VIDEO_MB = 250;
 const MAX_IMAGE_MB = 20;
@@ -82,6 +95,19 @@ export default function Studio({ onBackToHero }: StudioProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
+
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [apiInput, setApiInput] = useState(() => getApiBase());
+
+  useEffect(() => {
+    let mounted = true;
+    void checkHealth().then((ok) => {
+      if (mounted) setBackendOnline(ok);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Poll analysis job & face list
   useEffect(() => {
@@ -356,6 +382,33 @@ export default function Studio({ onBackToHero }: StudioProps) {
         </button>
       </header>
 
+      {backendOnline === false && (
+        <div className="backend-bar">
+          <span>
+            Backend API not reachable. Start the FastAPI server locally or
+            enter your backend URL:
+          </span>
+          <input
+            type="url"
+            className="backend-input"
+            placeholder="http://127.0.0.1:8000"
+            value={apiInput}
+            onChange={(e) => setApiInput(e.target.value)}
+            aria-label="Backend API URL"
+          />
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              setApiBase(apiInput);
+              void checkHealth().then(setBackendOnline);
+            }}
+          >
+            Connect
+          </button>
+        </div>
+      )}
+
       <div className="studio-grid">
         <div className="studio-col">
           {/* Step 1: Video Upload */}
@@ -428,15 +481,22 @@ export default function Studio({ onBackToHero }: StudioProps) {
             )}
 
             {video && (
-              <div className="meta-row">
-                <span className="meta-chip">
-                  {video.width}×{video.height}
-                </span>
-                <span className="meta-chip">{video.fps} fps</span>
-                <span className="meta-chip">{fmtTime(video.duration)}</span>
-                <span className="meta-chip">
-                  {video.has_audio ? 'Audio track' : 'No audio'}
-                </span>
+              <div className="video-meta-wrap">
+                <img
+                  src={apiUrl(video.thumbnail_url)}
+                  alt="Video thumbnail"
+                  className="video-thumb"
+                />
+                <div className="meta-row" style={{ marginTop: 0 }}>
+                  <span className="meta-chip">
+                    {video.width}×{video.height}
+                  </span>
+                  <span className="meta-chip">{video.fps} fps</span>
+                  <span className="meta-chip">{fmtTime(video.duration)}</span>
+                  <span className="meta-chip">
+                    {video.has_audio ? 'Audio track' : 'No audio'}
+                  </span>
+                </div>
               </div>
             )}
 
@@ -527,6 +587,25 @@ export default function Studio({ onBackToHero }: StudioProps) {
                 })}
               </div>
             )}
+
+            {selectedFaceIds.length > 0 && (
+              <div className="meta-row">
+                {selectedFaceIds.map((fid) => {
+                  const f = faces.find((x) => x.id === fid);
+                  if (!f) return null;
+                  return (
+                    <button
+                      key={fid}
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => handleSeek(f.first_appearance)}
+                    >
+                      Jump to {f.person_label} ({fmtTime(f.first_appearance)})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Step 4: Replacement Face Upload */}
@@ -610,7 +689,14 @@ export default function Studio({ onBackToHero }: StudioProps) {
                                 };
                                 setCrops((p) => ({ ...p, [fid]: next }));
                               }}
-                              onMouseUp={() =>
+                              onPointerUp={() =>
+                                void handleReplacementFile(
+                                  fid,
+                                  repFiles[fid],
+                                  crop,
+                                )
+                              }
+                              onKeyUp={() =>
                                 void handleReplacementFile(
                                   fid,
                                   repFiles[fid],
@@ -634,7 +720,14 @@ export default function Studio({ onBackToHero }: StudioProps) {
                                 };
                                 setCrops((p) => ({ ...p, [fid]: next }));
                               }}
-                              onMouseUp={() =>
+                              onPointerUp={() =>
+                                void handleReplacementFile(
+                                  fid,
+                                  repFiles[fid],
+                                  crop,
+                                )
+                              }
+                              onKeyUp={() =>
                                 void handleReplacementFile(
                                   fid,
                                   repFiles[fid],
@@ -658,7 +751,14 @@ export default function Studio({ onBackToHero }: StudioProps) {
                                 };
                                 setCrops((p) => ({ ...p, [fid]: next }));
                               }}
-                              onMouseUp={() =>
+                              onPointerUp={() =>
+                                void handleReplacementFile(
+                                  fid,
+                                  repFiles[fid],
+                                  crop,
+                                )
+                              }
+                              onKeyUp={() =>
                                 void handleReplacementFile(
                                   fid,
                                   repFiles[fid],
@@ -744,14 +844,35 @@ export default function Studio({ onBackToHero }: StudioProps) {
             </div>
 
             {processJob && (
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${Math.round(processJob.progress * 100)}%`,
-                  }}
-                />
-              </div>
+              <>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.round(processJob.progress * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="stage-list">
+                  {PROCESS_STAGES.map((st, i) => {
+                    const activeIdx = PROCESS_STAGES.indexOf(
+                      processJob.stage as (typeof PROCESS_STAGES)[number],
+                    );
+                    const state =
+                      processJob.status === 'completed' ||
+                      (activeIdx >= 0 && i < activeIdx)
+                        ? 'done'
+                        : i === activeIdx
+                          ? 'active'
+                          : 'pending';
+                    return (
+                      <div key={st} className="stage-item" data-state={state}>
+                        {STAGE_LABELS[st]}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
 
             {processError && <div className="alert-error">{processError}</div>}
@@ -793,6 +914,7 @@ export default function Studio({ onBackToHero }: StudioProps) {
                   <button
                     type="button"
                     className="btn-secondary"
+                    data-active={previewMode === 'original'}
                     onClick={() => setPreviewMode('original')}
                   >
                     Original
@@ -800,6 +922,7 @@ export default function Studio({ onBackToHero }: StudioProps) {
                   <button
                     type="button"
                     className="btn-secondary"
+                    data-active={previewMode === 'processed'}
                     disabled={!processJob?.preview_url}
                     onClick={() => setPreviewMode('processed')}
                   >
@@ -808,6 +931,7 @@ export default function Studio({ onBackToHero }: StudioProps) {
                   <button
                     type="button"
                     className="btn-secondary"
+                    data-active={previewMode === 'split'}
                     disabled={!processJob?.preview_url}
                     onClick={() => setPreviewMode('split')}
                   >

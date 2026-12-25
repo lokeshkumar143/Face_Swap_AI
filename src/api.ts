@@ -50,10 +50,39 @@ export interface JobStatusResponse {
   download_url?: string | null;
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
+const STORAGE_KEY = 'faceswap_api_base';
+
+export function getApiBase(): string {
+  const envBase = (import.meta.env.VITE_API_BASE as string | undefined) || '';
+  if (envBase) return envBase.replace(/\/+$/, '');
+  try {
+    return (localStorage.getItem(STORAGE_KEY) || '').replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function setApiBase(url: string): void {
+  try {
+    const clean = url.trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem(STORAGE_KEY, clean);
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
+  return `${getApiBase()}${path}`;
+}
+
+export async function checkHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl('/api/health'));
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export function uploadVideoWithProgress(

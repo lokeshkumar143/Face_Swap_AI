@@ -20,15 +20,15 @@ _swapper: Any = None
 
 
 def _create_oval_mask(size: int = 128) -> np.ndarray:
-    """Soft anatomical face mask in 128x128 aligned space preserving natural cheek/jaw structure."""
+    """Soft anatomical face mask in 128x128 aligned space staying inside ears and hairline."""
     mask = np.zeros((size, size), dtype=np.float32)
-    center = (size // 2, int(size * 0.54))
-    axes = (int(size * 0.36), int(size * 0.44))
+    center = (size // 2, int(size * 0.56))
+    axes = (int(size * 0.35), int(size * 0.41))
     cv2.ellipse(mask, center, axes, 0, 0, 360, 1.0, -1)
-    mask[:3, :] = 0.0
+    mask[:10, :] = 0.0
     mask[-3:, :] = 0.0
-    mask[:, :4] = 0.0
-    mask[:, -4:] = 0.0
+    mask[:, :5] = 0.0
+    mask[:, -5:] = 0.0
     mask = cv2.GaussianBlur(mask, (21, 21), 0)
     return np.clip(mask, 0.0, 1.0)
 
