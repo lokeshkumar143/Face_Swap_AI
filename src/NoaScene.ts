@@ -24,6 +24,7 @@ const BUST_VERTEX_SHADER = /* glsl */ `
   varying float vPart;
   varying float vGlint;
   varying float vShine;
+  varying float vSwapScan;
 
   mat3 rotX(float a) {
     float c = cos(a);
