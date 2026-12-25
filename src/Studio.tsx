@@ -97,7 +97,12 @@ export default function Studio({
   const [processJob, setProcessJob] = useState<JobStatusResponse | null>(null);
   const [processError, setProcessError] = useState<string | null>(null);
 
-  const [previewMode, setPreviewMode] = useState<'original' | 'processed' | 'split'>('original');
+  const [previewMode, setPreviewMode] = useState<
+    'original' | 'processed' | 'split' | 'wipe'
+  >('original');
+  const [wipePct, setWipePct] = useState(50);
+  const [wiping, setWiping] = useState(false);
+  const wipeContainerRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -172,7 +177,7 @@ export default function Studio({
         ) {
           clearInterval(timer);
           if (jobRes.status === 'completed') {
-            setPreviewMode('split');
+            setPreviewMode('wipe');
             setActivePage('preview');
             onSwapPulse?.();
           } else if (jobRes.error) {
@@ -340,6 +345,14 @@ export default function Studio({
     }
   };
 
+  const updateWipeFromPointer = (clientX: number) => {
+    const el = wipeContainerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = ((clientX - rect.left) / Math.max(1, rect.width)) * 100;
+    setWipePct(Math.max(4, Math.min(96, pct)));
+  };
+
   const togglePlay = () => {
     const vids = [origVideoRef.current, swappedVideoRef.current].filter(
       Boolean,
@@ -417,9 +430,30 @@ export default function Studio({
             {STAGE_BANNER[currentStage]}
           </span>
         </div>
-        <button type="button" className="studio-back" onClick={onBackToHero}>
-          ← 3D Hero
-        </button>
+        <div className="studio-header-right">
+          <div className="engine-pill" title="Backend AI Engine Status">
+            <span
+              className="engine-dot"
+              data-online={
+                backendOnline === true
+                  ? 'true'
+                  : backendOnline === false
+                    ? 'false'
+                    : undefined
+              }
+            />
+            <span>
+              {backendOnline === true
+                ? 'Engine Online · FFmpeg + InsightFace'
+                : backendOnline === false
+                  ? 'Engine Offline'
+                  : 'Checking Engine…'}
+            </span>
+          </div>
+          <button type="button" className="studio-back" onClick={onBackToHero}>
+            ← 3D Hero
+          </button>
+        </div>
       </header>
 
       <nav className="studio-nav" aria-label="Studio stages">
@@ -678,6 +712,25 @@ export default function Studio({
                           <br />
                           Conf: {Math.round(f.confidence * 100)}%
                         </div>
+                        {video && video.duration > 0 && (
+                          <div
+                            className="face-timeline"
+                            title="Appearance timeline in video"
+                          >
+                            <div
+                              className="face-timeline-bar"
+                              style={{
+                                left: `${Math.max(0, (f.first_appearance / video.duration) * 100)}%`,
+                                width: `${Math.max(
+                                  6,
+                                  ((f.last_appearance - f.first_appearance) /
+                                    video.duration) *
+                                    100,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -728,7 +781,9 @@ export default function Studio({
                           alt={face.person_label}
                           className="mini-thumb"
                         />
-                        <span>→</span>
+                        <span className="fusion-link">
+                          {rep ? '⇄ Linked' : '→'}
+                        </span>
                         {rep ? (
                           <img
                             src={apiUrl(rep.image_url)}
@@ -951,6 +1006,39 @@ export default function Studio({
 
               {processJob && (
                 <>
+                  <div className="process-ring-row">
+                    <svg
+                      className="process-ring-svg"
+                      viewBox="-36 -36 72 72"
+                      aria-hidden="true"
+                    >
+                      {Array.from({ length: 24 }).map((_, i) => {
+                        const a = (i / 24) * Math.PI * 2 - Math.PI / 2;
+                        const lit = i / 24 < processJob.progress;
+                        return (
+                          <circle
+                            key={i}
+                            cx={Number((28 * Math.cos(a)).toFixed(2))}
+                            cy={Number((28 * Math.sin(a)).toFixed(2))}
+                            r={lit ? 2.1 : 1.3}
+                            fill={
+                              lit
+                                ? 'var(--color-tech)'
+                                : 'color-mix(in srgb, var(--color-paper) 20%, transparent)'
+                            }
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div>
+                      <div className="process-ring-pct">
+                        {Math.round(processJob.progress * 100)}%
+                      </div>
+                      <div className="dropzone-meta">
+                        {STAGE_LABELS[processJob.stage] || processJob.stage}
+                      </div>
+                    </div>
+                  </div>
                   <div className="progress-track">
                     <div
                       className="progress-fill"
@@ -1050,54 +1138,122 @@ export default function Studio({
                 <button
                   type="button"
                   className="btn-secondary"
+                  data-active={previewMode === 'wipe'}
+                  disabled={!processJob?.preview_url}
+                  onClick={() => setPreviewMode('wipe')}
+                >
+                  Interactive Wipe
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
                   data-active={previewMode === 'split'}
                   disabled={!processJob?.preview_url}
                   onClick={() => setPreviewMode('split')}
                 >
-                  Before / After
+                  Side-by-Side
                 </button>
               </div>
 
-              <div className="video-stage" data-mode={previewMode}>
-                {(previewMode === 'original' || previewMode === 'split') && (
-                  <div className="video-box">
-                    <span className="video-badge">Original</span>
+              {previewMode === 'wipe' && processJob?.preview_url ? (
+                <div
+                  ref={wipeContainerRef}
+                  className="wipe-stage"
+                  onPointerDown={(e) => {
+                    setWiping(true);
+                    updateWipeFromPointer(e.clientX);
+                  }}
+                  onPointerMove={(e) => {
+                    if (wiping) updateWipeFromPointer(e.clientX);
+                  }}
+                  onPointerUp={() => setWiping(false)}
+                  onPointerLeave={() => setWiping(false)}
+                >
+                  <span className="video-badge">Original</span>
+                  <span
+                    className="video-badge"
+                    data-ai="true"
+                    style={{ left: 'auto', right: '10px' }}
+                  >
+                    AI-Modified
+                  </span>
+                  <video
+                    ref={origVideoRef}
+                    src={apiUrl(video.preview_url)}
+                    playsInline
+                    onLoadedMetadata={(e) =>
+                      setDuration(e.currentTarget.duration || video.duration)
+                    }
+                    onTimeUpdate={(e) =>
+                      setCurrentTime(e.currentTarget.currentTime)
+                    }
+                    onEnded={() => setIsPlaying(false)}
+                  />
+                  <div
+                    className="wipe-overlay"
+                    style={{
+                      clipPath: `inset(0 0 0 ${wipePct}%)`,
+                    }}
+                  >
                     <video
-                      ref={origVideoRef}
-                      src={apiUrl(video.preview_url)}
+                      ref={swappedVideoRef}
+                      src={apiUrl(processJob.preview_url)}
                       playsInline
-                      onLoadedMetadata={(e) =>
-                        setDuration(e.currentTarget.duration || video.duration)
-                      }
-                      onTimeUpdate={(e) =>
-                        setCurrentTime(e.currentTarget.currentTime)
-                      }
+                      muted
                       onEnded={() => setIsPlaying(false)}
                     />
                   </div>
-                )}
-
-                {(previewMode === 'processed' || previewMode === 'split') &&
-                  processJob?.preview_url && (
+                  <div
+                    className="wipe-divider"
+                    style={{ left: `${wipePct}%` }}
+                  >
+                    <div className="wipe-handle">⇄</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="video-stage" data-mode={previewMode}>
+                  {(previewMode === 'original' || previewMode === 'split') && (
                     <div className="video-box">
-                      <span className="video-badge" data-ai="true">
-                        AI-Modified
-                      </span>
+                      <span className="video-badge">Original</span>
                       <video
-                        ref={swappedVideoRef}
-                        src={apiUrl(processJob.preview_url)}
+                        ref={origVideoRef}
+                        src={apiUrl(video.preview_url)}
                         playsInline
-                        muted={previewMode === 'split'}
-                        onTimeUpdate={(e) => {
-                          if (previewMode === 'processed') {
-                            setCurrentTime(e.currentTarget.currentTime);
-                          }
-                        }}
+                        onLoadedMetadata={(e) =>
+                          setDuration(
+                            e.currentTarget.duration || video.duration,
+                          )
+                        }
+                        onTimeUpdate={(e) =>
+                          setCurrentTime(e.currentTarget.currentTime)
+                        }
                         onEnded={() => setIsPlaying(false)}
                       />
                     </div>
                   )}
-              </div>
+
+                  {(previewMode === 'processed' || previewMode === 'split') &&
+                    processJob?.preview_url && (
+                      <div className="video-box">
+                        <span className="video-badge" data-ai="true">
+                          AI-Modified
+                        </span>
+                        <video
+                          ref={swappedVideoRef}
+                          src={apiUrl(processJob.preview_url)}
+                          playsInline
+                          muted={previewMode === 'split'}
+                          onTimeUpdate={(e) => {
+                            if (previewMode === 'processed') {
+                              setCurrentTime(e.currentTarget.currentTime);
+                            }
+                          }}
+                          onEnded={() => setIsPlaying(false)}
+                        />
+                      </div>
+                    )}
+                </div>
+              )}
 
               <div className="player-controls">
                 <button
