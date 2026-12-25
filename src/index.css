@@ -257,6 +257,14 @@ body {
   animation: pill-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 4s both;
 }
 
+.pill-studio {
+  left: auto;
+  right: 20px;
+  background: color-mix(in srgb, var(--color-paper) 12%, var(--color-night));
+  color: var(--color-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-paper) 22%, transparent);
+}
+
 @keyframes pill-in {
   0% {
     opacity: 0;

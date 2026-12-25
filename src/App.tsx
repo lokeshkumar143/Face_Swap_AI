@@ -5,6 +5,7 @@ import {
   fetchGlbWithProgress,
 } from './bustBuilder';
 import { NoaScene } from './NoaScene';
+import Studio from './Studio';
 
 const RING_COUNT = 96;
 const RING_RADIUS = 92;
@@ -21,6 +22,7 @@ export default function App() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(false);
   const [swapped, setSwapped] = useState(false);
+  const [view, setView] = useState<'hero' | 'studio'>('hero');
 
   const ringDots = useMemo<RingDot[]>(() => {
     const dots: RingDot[] = [];
@@ -35,6 +37,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (view !== 'hero') return;
     const stage = stageRef.current;
     if (!stage) return;
 
@@ -153,7 +156,7 @@ export default function App() {
       sceneRef.current = null;
       sceneInstance?.dispose();
     };
-  }, []);
+  }, [view]);
 
   const handleSwap = () => {
     if (phase !== 'ready') return;
@@ -166,6 +169,10 @@ export default function App() {
     ? 'Could not load'
     : String(percent).padStart(3, '0');
   const labelText = error ? 'Refresh to try again' : '66,000 dots';
+
+  if (view === 'studio') {
+    return <Studio onBackToHero={() => setView('hero')} />;
+  }
 
   return (
     <main className="page" data-phase={phase}>
@@ -221,6 +228,13 @@ export default function App() {
         aria-pressed={swapped}
       >
         {swapped ? 'Restore identity →' : 'Swap identity →'}
+      </button>
+      <button
+        type="button"
+        className="pill pill-studio"
+        onClick={() => setView('studio')}
+      >
+        Open Video Studio →
       </button>
     </main>
   );
