@@ -694,11 +694,6 @@ export default function Studio({
                 <div className="faces-grid">
                   {faces.map((f) => (
                     <div key={f.id} className="face-card">
-                      <img
-                        src={apiUrl(f.thumbnail_url)}
-                        alt={f.person_label}
-                        className="face-thumb"
-                      />
                       <div className="face-name">
                         <span>{f.person_label}</span>
                         <span>{f.frame_count} frames</span>
