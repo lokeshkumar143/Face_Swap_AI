@@ -324,6 +324,16 @@
   border-radius: 10px;
   padding: 20px;
   transition: border-color 0.25s ease;
+  max-height: calc(100dvh - 165px);
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-card > .faces-grid,
+.studio-card > .studio-col {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
