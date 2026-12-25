@@ -41,17 +41,51 @@ export default function App() {
     const controller = new AbortController();
     let sceneInstance: NoaScene | null = null;
     let cancelled = false;
+    let rafId = 0;
 
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
+
+    let targetProgress = 0;
+    let displayProgress = 0;
+    let downloadDone = false;
+    let resolvedDone: (() => void) | null = null;
+
+    if (!reducedMotion) {
+      let lastTime = performance.now();
+      const maxRate = 1 / 2.2; // ~2.2s minimum to climb 0 -> 100
+
+      const stepProgress = (now: number) => {
+        if (cancelled) return;
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+
+        const cap = downloadDone ? 1 : Math.min(0.95, targetProgress);
+        if (displayProgress < cap) {
+          displayProgress = Math.min(cap, displayProgress + maxRate * dt);
+          setProgress(displayProgress);
+        }
+
+        if (downloadDone && displayProgress >= 1 - 1e-4) {
+          setProgress(1);
+          resolvedDone?.();
+          resolvedDone = null;
+          return;
+        }
+        rafId = requestAnimationFrame(stepProgress);
+      };
+      rafId = requestAnimationFrame(stepProgress);
+    }
 
     async function init() {
       try {
         const buffer = await fetchGlbWithProgress(
           MODEL_URL,
           (ratio) => {
-            if (!cancelled) setProgress(ratio);
+            if (cancelled) return;
+            targetProgress = ratio;
+            if (reducedMotion) setProgress(ratio);
           },
           controller.signal,
         );
@@ -63,7 +97,23 @@ export default function App() {
           return;
         }
 
-        setProgress(1);
+        downloadDone = true;
+        if (reducedMotion) {
+          setProgress(1);
+        } else {
+          await new Promise<void>((resolve) => {
+            if (displayProgress >= 1 - 1e-4) {
+              setProgress(1);
+              resolve();
+            } else {
+              resolvedDone = resolve;
+            }
+          });
+        }
+        if (cancelled) {
+          data.geometry.dispose();
+          return;
+        }
 
         if (!reducedMotion) {
           await new Promise((resolve) => setTimeout(resolve, 380));
@@ -98,6 +148,7 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(rafId);
       controller.abort();
       sceneRef.current = null;
       sceneInstance?.dispose();
