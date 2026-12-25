@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -5,9 +6,10 @@ UPLOADS_DIR = BASE_DIR / "uploads"
 PROCESSED_DIR = BASE_DIR / "processed"
 TEMP_DIR = BASE_DIR / "temp"
 MODELS_DIR = BASE_DIR / "models"
-DB_PATH = BASE_DIR / "studio.db"
+DATA_DIR = BASE_DIR / "data"
+DB_PATH = Path(os.environ.get("DB_PATH", str(BASE_DIR / "studio.db")))
 
-for _d in (UPLOADS_DIR, PROCESSED_DIR, TEMP_DIR, MODELS_DIR):
+for _d in (UPLOADS_DIR, PROCESSED_DIR, TEMP_DIR, MODELS_DIR, DATA_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm"}

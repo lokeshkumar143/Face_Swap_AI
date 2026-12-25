@@ -4,8 +4,10 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+    environment:
+      - DB_PATH=/app/data/studio.db
     volumes:
       - ./uploads:/app/uploads
       - ./processed:/app/processed
       - ./models:/app/models
-      - ./studio.db:/app/studio.db
+      - ./data:/app/data
