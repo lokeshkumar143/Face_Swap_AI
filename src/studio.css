@@ -486,6 +486,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.face-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-tech) 65%, transparent);
 }
 
 .face-card[data-selected="true"] {

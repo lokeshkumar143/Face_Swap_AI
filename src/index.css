@@ -191,6 +191,51 @@ body {
   opacity: 0.9;
 }
 
+.hero-hud {
+  position: absolute;
+  top: 26px;
+  right: clamp(20px, 4vw, 64px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--color-dots);
+  opacity: 0;
+  transition: opacity 0.9s ease 0.25s;
+}
+
+.page[data-phase="ready"] .hero-hud {
+  opacity: 0.72;
+}
+
+.hero-hud-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-tech);
+  box-shadow: 0 0 8px var(--color-tech);
+  animation: hud-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes hud-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+@media (max-width: 700px) {
+  .hero-hud {
+    display: none;
+  }
+}
+
 .logo:hover,
 .logo:focus-visible {
   opacity: 1;

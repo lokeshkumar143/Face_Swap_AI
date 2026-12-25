@@ -60,15 +60,18 @@ const BUST_VERTEX_SHADER = /* glsl */ `
     vec3 n = length(rawN) > 1e-5 ? normalize(rawN) : vec3(0.0, 0.0, 1.0);
     vec3 turnedHome = p + pivot;
 
-    // 1b. Neural face-swap morph & scan band
-    float faceMask = smoothstep(-0.25, 0.25, turnedHome.y) * smoothstep(-0.1, 0.35, turnedHome.z);
-    float swapWave = sin(turnedHome.y * 5.0 + aRand * 6.28318);
-    p.x += faceMask * uSwap * (turnedHome.x * -0.055 + swapWave * 0.008);
-    p.z += faceMask * uSwap * 0.032;
+    // 1b. Neural face-swap morph & scan band (distinct 3D identity shift + dispersion wave)
+    float faceMask = smoothstep(-0.3, 0.25, turnedHome.y) * smoothstep(-0.15, 0.35, turnedHome.z);
+    float swapWave = sin(turnedHome.y * 6.0 + aRand * 6.28318);
+    p.x += faceMask * uSwap * (turnedHome.x * -0.11 + swapWave * 0.015);
+    p.y += faceMask * uSwap * (turnedHome.y * 0.045);
+    p.z += faceMask * uSwap * (0.065 + cos(turnedHome.x * 5.0) * 0.02);
 
     float swapDist = turnedHome.y - uSwapBand;
-    float swapScan = exp(-swapDist * swapDist * 18.0);
-    p += n * (swapScan * 0.018);
+    float swapScan = exp(-swapDist * swapDist * 16.0);
+    // Lift dots forward into a 3D holographic wave as the scan band sweeps
+    p += n * (swapScan * (0.045 + 0.035 * aRand));
+    p.z += swapScan * 0.06 * sin(aRand * 12.566);
 
     // 1c. Neural processing shimmer
     p += n * (uEnergy * sin(uTime * 9.0 + aRand * 80.0) * 0.012 * faceMask);
@@ -157,6 +160,7 @@ const BUST_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uInk;
   uniform vec3 uBlue;
   uniform vec3 uCream;
+  uniform float uSwap;
 
   varying float vBright;
   varying float vAlpha;
@@ -173,9 +177,12 @@ const BUST_FRAGMENT_SHADER = /* glsl */ `
     float alpha = exp(-16.0 * r2) * vAlpha;
     vec3 ink = uInk;
     ink = mix(ink, uCream, vShine * 0.6);
-    if (vPart > 3.5) ink = mix(ink, uBlue, 0.6);
+    if (vPart > 3.5) {
+      vec3 lensTint = mix(uBlue, uCream, uSwap * 0.55);
+      ink = mix(ink, lensTint, 0.65);
+    }
     ink = mix(ink, uBlue, vGlint * 0.7);
-    ink = mix(ink, uBlue, clamp(vSwapScan * 0.85, 0.0, 1.0));
+    ink = mix(ink, uBlue, clamp(vSwapScan * 0.9, 0.0, 1.0));
 
     gl_FragColor = vec4(ink * vBright, alpha);
   }

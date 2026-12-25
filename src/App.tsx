@@ -220,6 +220,12 @@ export default function App() {
           <a className="logo" href="./">
             FaceSwap.
           </a>
+          <div className="hero-hud" aria-hidden="true">
+            <span className="hero-hud-dot" />
+            <span>
+              {swapped ? 'IDENTITY B · SYNTHESIZED' : 'IDENTITY A · 66,000 POINTS'}
+            </span>
+          </div>
           <h1 className="name">Face Swap AI</h1>
           <p className="tagline">Real-time neural identity transfer</p>
           <p className="hint">Move the light · Click to swap</p>
