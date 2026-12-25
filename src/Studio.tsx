@@ -147,7 +147,6 @@ export default function Studio({
             setSelectedFaceIds((prev) =>
               prev.length > 0 ? prev : [anaRes.faces[0].id],
             );
-            setActivePage('select');
           }
         }
       } catch {
@@ -404,11 +403,7 @@ export default function Studio({
   };
 
   const panelAlign =
-    activePage === 'upload' || activePage === 'select'
-      ? 'left'
-      : activePage === 'process'
-        ? 'bottom'
-        : 'right';
+    activePage === 'upload' || activePage === 'select' ? 'left' : 'right';
 
   const allSelectedHaveReplacement =
     selectedFaceIds.length > 0 &&
@@ -481,7 +476,7 @@ export default function Studio({
           disabled={faces.length === 0}
           onClick={() => setActivePage('select')}
         >
-          03 Assign Faces
+          03 Select Face
         </button>
         <button
           type="button"
@@ -748,10 +743,10 @@ export default function Studio({
                 <button
                   type="button"
                   className="btn-primary"
-                  disabled={selectedFaceIds.length === 0}
+                  disabled={faces.length === 0}
                   onClick={() => setActivePage('select')}
                 >
-                  Next: Assign Replacement →
+                  Next: Select Face →
                 </button>
               </div>
             </section>
@@ -762,9 +757,39 @@ export default function Studio({
               <div className="studio-card-head">
                 <div>
                   <div className="studio-step-label">Page 03</div>
-                  <h2 className="studio-card-title">Assign Replacement Faces</h2>
+                  <h2 className="studio-card-title">
+                    Select Target & Assign Replacement
+                  </h2>
                 </div>
               </div>
+
+              {faces.length > 0 && (
+                <div className="faces-grid" style={{ marginBottom: '16px' }}>
+                  {faces.map((f) => {
+                    const selected = selectedFaceIds.includes(f.id);
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className="face-card"
+                        data-selected={selected}
+                        onClick={() => toggleFace(f.id)}
+                        aria-pressed={selected}
+                      >
+                        <img
+                          src={apiUrl(f.thumbnail_url)}
+                          alt={f.person_label}
+                          className="face-thumb"
+                        />
+                        <div className="face-name">
+                          <span>{f.person_label}</span>
+                          <span>{selected ? 'Selected' : 'Select'}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="studio-col">
                 {selectedFaceIds.map((fid) => {
@@ -1077,7 +1102,7 @@ export default function Studio({
                   className="btn-secondary"
                   onClick={() => setActivePage('select')}
                 >
-                  ← Assign Faces
+                  ← Select Face
                 </button>
                 {processJob?.preview_url && (
                   <button

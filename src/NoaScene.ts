@@ -496,7 +496,7 @@ export class NoaScene {
         this.targetOffset.set(1.65 * sx, 0, 0.0);
         break;
       case 'process':
-        this.targetOffset.set(0, 0.25, 0.55);
+        this.targetOffset.set(-1.55 * sx, 0.05, 0.35);
         break;
       case 'preview':
         this.targetOffset.set(-1.75 * sx, 0, -0.25);
